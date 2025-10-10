@@ -1,0 +1,398 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Web页面内存分析演示</title>
+    <style>
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            margin: 0;
+            padding: 20px;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+        }
+        
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+            background: white;
+            border-radius: 10px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.2);
+            overflow: hidden;
+        }
+        
+        .header {
+            background: linear-gradient(45deg, #2196F3, #21CBF3);
+            color: white;
+            padding: 20px;
+            text-align: center;
+        }
+        
+        .content {
+            padding: 20px;
+        }
+        
+        .memory-panel {
+            background: #f8f9fa;
+            border-radius: 8px;
+            padding: 20px;
+            margin: 20px 0;
+            border-left: 4px solid #2196F3;
+        }
+        
+        .memory-stats {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 15px;
+            margin: 20px 0;
+        }
+        
+        .stat-card {
+            background: white;
+            padding: 15px;
+            border-radius: 8px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+            text-align: center;
+        }
+        
+        .stat-value {
+            font-size: 24px;
+            font-weight: bold;
+            color: #2196F3;
+        }
+        
+        .stat-label {
+            color: #666;
+            margin-top: 5px;
+        }
+        
+        .controls {
+            display: flex;
+            gap: 10px;
+            margin: 20px 0;
+            flex-wrap: wrap;
+        }
+        
+        .btn {
+            padding: 10px 20px;
+            border: none;
+            border-radius: 5px;
+            cursor: pointer;
+            font-size: 14px;
+            transition: all 0.3s;
+        }
+        
+        .btn-primary {
+            background: #2196F3;
+            color: white;
+        }
+        
+        .btn-primary:hover {
+            background: #1976D2;
+        }
+        
+        .btn-danger {
+            background: #f44336;
+            color: white;
+        }
+        
+        .btn-danger:hover {
+            background: #d32f2f;
+        }
+        
+        .btn-success {
+            background: #4CAF50;
+            color: white;
+        }
+        
+        .btn-success:hover {
+            background: #388E3C;
+        }
+        
+        .log-container {
+            background: #1e1e1e;
+            color: #d4d4d4;
+            padding: 15px;
+            border-radius: 5px;
+            height: 200px;
+            overflow-y: auto;
+            font-family: 'Courier New', monospace;
+            font-size: 12px;
+            margin: 20px 0;
+        }
+        
+        .memory-chart {
+            height: 300px;
+            background: white;
+            border-radius: 8px;
+            margin: 20px 0;
+            padding: 20px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+        }
+        
+        .warning {
+            background: #fff3cd;
+            border: 1px solid #ffeaa7;
+            color: #856404;
+            padding: 10px;
+            border-radius: 5px;
+            margin: 10px 0;
+        }
+        
+        .error {
+            background: #f8d7da;
+            border: 1px solid #f5c6cb;
+            color: #721c24;
+            padding: 10px;
+            border-radius: 5px;
+            margin: 10px 0;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>🔍 Web页面内存分析演示</h1>
+            <p>实时监控和分析页面内存使用情况</p>
+        </div>
+        
+        <div class="content">
+            <div class="memory-panel">
+                <h2>内存监控控制台</h2>
+                <div class="controls">
+                    <button class="btn btn-primary" onclick="startMonitoring()">开始监控</button>
+                    <button class="btn btn-danger" onclick="stopMonitoring()">停止监控</button>
+                    <button class="btn btn-success" onclick="generateReport()">生成报告</button>
+                    <button class="btn btn-primary" onclick="forceGC()">强制垃圾回收</button>
+                    <button class="btn btn-danger" onclick="createMemoryLeak()">创建内存泄漏</button>
+                    <button class="btn btn-success" onclick="clearMemoryLeak()">清理内存泄漏</button>
+                </div>
+            </div>
+            
+            <div class="memory-stats" id="memoryStats">
+                <div class="stat-card">
+                    <div class="stat-value" id="usedMemory">--</div>
+                    <div class="stat-label">已使用内存</div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-value" id="totalMemory">--</div>
+                    <div class="stat-label">总内存</div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-value" id="usagePercentage">--</div>
+                    <div class="stat-label">使用率</div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-value" id="domNodes">--</div>
+                    <div class="stat-label">DOM节点数</div>
+                </div>
+            </div>
+            
+            <div class="memory-chart" id="memoryChart">
+                <h3>内存使用趋势</h3>
+                <canvas id="chartCanvas" width="800" height="200"></canvas>
+            </div>
+            
+            <div class="log-container" id="logContainer">
+                <div>内存分析日志将显示在这里...</div>
+            </div>
+        </div>
+    </div>
+
+    <script src="memory-analyzer.js"></script>
+    <script>
+        // 全局变量
+        let memoryLeakData = [];
+        let chartData = [];
+        let chartCanvas, chartCtx;
+        
+        // 初始化
+        document.addEventListener('DOMContentLoaded', function() {
+            chartCanvas = document.getElementById('chartCanvas');
+            chartCtx = chartCanvas.getContext('2d');
+            
+            // 添加内存监控观察者
+            memoryAnalyzer.addObserver(updateMemoryDisplay);
+            
+            // 初始化显示
+            updateMemoryDisplay();
+            log('内存分析器已初始化');
+        });
+        
+        // 开始监控
+        function startMonitoring() {
+            memoryAnalyzer.startMonitoring(2000);
+            log('✅ 内存监控已启动');
+        }
+        
+        // 停止监控
+        function stopMonitoring() {
+            memoryAnalyzer.stopMonitoring();
+            log('⏹️ 内存监控已停止');
+        }
+        
+        // 生成报告
+        function generateReport() {
+            const report = memoryAnalyzer.generateReport();
+            log('📊 内存报告生成完成');
+            console.log('详细报告:', report);
+            
+            // 显示警告
+            if (report.eventLeaks.length > 0) {
+                showWarning('检测到事件监听器泄漏！');
+            }
+        }
+        
+        // 强制垃圾回收
+        function forceGC() {
+            memoryAnalyzer.forceGarbageCollection();
+            log('🗑️ 已执行垃圾回收');
+        }
+        
+        // 创建内存泄漏
+        function createMemoryLeak() {
+            // 创建大量DOM元素但不清理
+            for (let i = 0; i < 1000; i++) {
+                const div = document.createElement('div');
+                div.innerHTML = `泄漏元素 ${i}`;
+                div.style.display = 'none';
+                memoryLeakData.push(div);
+                document.body.appendChild(div);
+            }
+            log('⚠️ 已创建1000个DOM元素（模拟内存泄漏）');
+        }
+        
+        // 清理内存泄漏
+        function clearMemoryLeak() {
+            memoryLeakData.forEach(div => {
+                if (div.parentNode) {
+                    div.parentNode.removeChild(div);
+                }
+            });
+            memoryLeakData = [];
+            log('✅ 已清理内存泄漏');
+        }
+        
+        // 更新内存显示
+        function updateMemoryDisplay(data) {
+            const snapshot = memoryAnalyzer.getMemorySnapshot();
+            if (!snapshot) {
+                document.getElementById('usedMemory').textContent = '不支持';
+                document.getElementById('totalMemory').textContent = '不支持';
+                document.getElementById('usagePercentage').textContent = '不支持';
+                return;
+            }
+            
+            document.getElementById('usedMemory').textContent = snapshot.used;
+            document.getElementById('totalMemory').textContent = snapshot.total;
+            document.getElementById('usagePercentage').textContent = snapshot.usage;
+            
+            // 更新DOM节点数
+            const domAnalysis = memoryAnalyzer.analyzeDOMNodes();
+            document.getElementById('domNodes').textContent = domAnalysis.totalNodes;
+            
+            // 更新图表
+            if (data) {
+                chartData.push({
+                    time: new Date(data.timestamp),
+                    memory: data.usedJSHeapSize
+                });
+                
+                // 只保留最近50个数据点
+                if (chartData.length > 50) {
+                    chartData.shift();
+                }
+                
+                drawChart();
+            }
+        }
+        
+        // 绘制图表
+        function drawChart() {
+            if (chartData.length < 2) return;
+            
+            const canvas = chartCanvas;
+            const ctx = chartCtx;
+            const width = canvas.width;
+            const height = canvas.height;
+            
+            // 清空画布
+            ctx.clearRect(0, 0, width, height);
+            
+            // 设置样式
+            ctx.strokeStyle = '#2196F3';
+            ctx.lineWidth = 2;
+            ctx.fillStyle = 'rgba(33, 150, 243, 0.1)';
+            
+            // 计算数据范围
+            const memoryValues = chartData.map(d => d.memory);
+            const minMemory = Math.min(...memoryValues);
+            const maxMemory = Math.max(...memoryValues);
+            const range = maxMemory - minMemory || 1;
+            
+            // 绘制网格
+            ctx.strokeStyle = '#e0e0e0';
+            ctx.lineWidth = 1;
+            for (let i = 0; i <= 10; i++) {
+                const y = (height / 10) * i;
+                ctx.beginPath();
+                ctx.moveTo(0, y);
+                ctx.lineTo(width, y);
+                ctx.stroke();
+            }
+            
+            // 绘制内存使用曲线
+            ctx.strokeStyle = '#2196F3';
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            
+            chartData.forEach((point, index) => {
+                const x = (width / (chartData.length - 1)) * index;
+                const y = height - ((point.memory - minMemory) / range) * height;
+                
+                if (index === 0) {
+                    ctx.moveTo(x, y);
+                } else {
+                    ctx.lineTo(x, y);
+                }
+            });
+            
+            ctx.stroke();
+            
+            // 填充区域
+            ctx.lineTo(width, height);
+            ctx.lineTo(0, height);
+            ctx.closePath();
+            ctx.fill();
+        }
+        
+        // 日志函数
+        function log(message) {
+            const logContainer = document.getElementById('logContainer');
+            const timestamp = new Date().toLocaleTimeString();
+            const logEntry = document.createElement('div');
+            logEntry.textContent = `[${timestamp}] ${message}`;
+            logContainer.appendChild(logEntry);
+            logContainer.scrollTop = logContainer.scrollHeight;
+        }
+        
+        // 显示警告
+        function showWarning(message) {
+            const warning = document.createElement('div');
+            warning.className = 'warning';
+            warning.textContent = message;
+            document.querySelector('.content').insertBefore(warning, document.getElementById('memoryStats'));
+            
+            setTimeout(() => {
+                warning.remove();
+            }, 5000);
+        }
+        
+        // 页面卸载时清理
+        window.addEventListener('beforeunload', function() {
+            memoryAnalyzer.cleanup();
+        });
+    </script>
+</body>
+</html>
